@@ -88,7 +88,7 @@ public:
 		}
 	};
 
-	static constexpr const char* scriptVersion = "v0.3.4";
+	static constexpr const char* scriptVersion = "v0.3.5";
 
 	typedef void(__cdecl* tHandleChatSubmit)(const LibcxxString& text);
 	typedef void(__thiscall* tChatAdd)(void* chatThis, const LibcxxString& text, uint32_t argb);
@@ -96,11 +96,6 @@ public:
 	static inline tHandleChatSubmit OriginalHandleChatSubmit = nullptr;
 	static inline tChatAdd OriginalChatAdd = nullptr;
 	static inline void* g_ChatInstance = nullptr;
-
-	// Rare Hermes
-	static inline std::map<CVehicle*, std::vector<CObject*>> g_RareHermesLights;
-	static inline std::set<CVehicle*> g_RareHermesSet;
-	static inline std::set<CVehicle*> g_CheckedVehicles;
 
 	// Distortion
 	static inline bool  g_bEnablePeds = false;
@@ -127,6 +122,9 @@ public:
 		47, 25, 16, 34, 122
 	};
 
+	static inline std::string g_DefaultCustomMsgColor = "FFFFFF";
+	static inline std::string g_CustomMsgColor = g_DefaultCustomMsgColor;
+
 	static DWORD WINAPI InitThread(LPVOID) {
 		FILE* log = nullptr;
 		fopen_s(&log, "weird_log.txt", "w");
@@ -148,14 +146,9 @@ public:
 		}
 		Sleep(500);
 
-		// TODO: automatically pick pattern depending on coop version to keep compability
-		// v0.3.2
-		//uintptr_t addrChatSubmit = FindPattern("coop.asi", "\x55\x53\x57\x56\x83\xEC\x48\x8B\x74\x24\x5C", "xxxxxxxxxxx");
-		// v0.3.3
-		//uintptr_t addrChatSubmit = FindPattern("coop.asi", "\x55\x53\x57\x56\x83\xEC\x50\x8B\x74\x24\x64", "xxxxxxxxxxx");
-
-		uintptr_t addrChatAdd = FindPattern("coop.asi", "\x55\x89\xE5\x53\x57\x56\x83\xE4\xF8\x83\xEC\x28\x89\xCE", "xxxxxxxxxxxxxx");
-		uintptr_t addrChatSubmit = FindPattern("coop.asi", "\x55\x53\x57\x56\x83\xEC\x54\x8B\x74\x24\x68", "xxxxxxxxxxx");
+		uintptr_t g_CoopBase = reinterpret_cast<uintptr_t>(hCoop);
+		uintptr_t addrChatAdd = g_CoopBase + 0x145820;
+		uintptr_t addrChatSubmit = g_CoopBase + 0x4790;
 
 		if (log) {
 			fprintf(log, "3. addrChatAdd: 0x%X | addrChatSubmit: 0x%X\n", addrChatAdd, addrChatSubmit);
@@ -218,8 +211,6 @@ public:
 	}
 
 	//////////////////////// CUSTOM COMMANDS HANDLING ////////////////////////
-	// TODO: pipe custom /help instruction to original command
-	// TODO: fix chat size to fit all the text in there; make it scrollable probably?
 	static void __cdecl HookedHandleChatSubmit(const LibcxxString& text) {
 		const char* cmdText = text.c_str();
 
@@ -279,6 +270,7 @@ public:
 				return;
 			}
 
+			// TODO: sync drivers with their cars (if both distortions are active)
 			if (strcmp(cmdText, "/distortpeds") == 0) {
 				g_bEnablePeds = !g_bEnablePeds;
 				if (g_bEnablePeds)
@@ -287,6 +279,45 @@ public:
 					SendLocalChat("Peds distortion disabled", 0xFFFFAAAA);
 				return;
 			}
+
+			if (strcmp(cmdText, "/setmsgcolor") == 0 || strncmp(cmdText, "/setmsgcolor ", 13) == 0) {
+				const char* arg = (strlen(cmdText) > 13) ? (cmdText + 13) : "";
+
+				if (arg == '\0' || _stricmp(arg, "off") == 0 || _stricmp(arg, "reset") == 0) {
+					g_CustomMsgColor.clear();
+					SendLocalChat("Message color: OFF (default)", 0xFFFFAAAA);
+					return;
+				}
+
+				if (arg[0] == '#')
+					arg++;
+
+				bool validHex = (strlen(arg) == 6);
+				for (int i = 0; i < 6 && validHex; ++i) {
+					char c = arg[i];
+					if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'))) {
+						validHex = false;
+					}
+				}
+
+				if (!validHex) {
+					SendLocalChat("Usage: /setmsgcolor <RRGGBB> or /setmsgcolor off", 0xFFFFAAAA);
+					return;
+				}
+
+				g_CustomMsgColor = arg;
+				std::string confirm = "Message color set to {" + g_CustomMsgColor + "}#" + g_CustomMsgColor;
+				SendLocalChat(confirm.c_str(), 0xFFFFAAAA);
+				return;
+			}
+
+		}
+
+		if (cmdText && cmdText != '\0' && cmdText[0] != '/' && !g_CustomMsgColor.empty()) {
+			std::string coloredMsg = "{" + g_CustomMsgColor + "}" + cmdText;
+			LibcxxString newText(coloredMsg.c_str());
+			OriginalHandleChatSubmit(newText);
+			return;
 		}
 
 		OriginalHandleChatSubmit(text);
@@ -724,140 +755,8 @@ public:
 		player->Say(speechId, 0, 1.0f, true, true, false);
 	}
 
-	//////////////////////// RARE HERMES ////////////////////////
-	static CObject* SpawnAndAttachLightPair(CVehicle* vehicle, int modelId, float offsetX, float offsetY, float offsetZ, float scale) {
-		if (!vehicle)
-			return nullptr;
 
-		int vehHandle = CPools::GetVehicleRef(vehicle);
-		if (vehHandle == -1)
-			return nullptr;
-
-		int objHandle = 0;
-		CVector pos = vehicle->GetPosition();
-		Command<Commands::CREATE_OBJECT>(modelId, pos.x, pos.y, pos.z, &objHandle);
-
-		CObject* lightObj = CPools::GetObject(objHandle);
-		if (!lightObj)
-			return nullptr;
-
-		lightObj->m_bUsesCollision = false;
-		lightObj->m_bLightObject = true;
-
-		Command<Commands::SET_OBJECT_SCALE>(objHandle, scale);
-		lightObj->UpdateRwFrame();
-
-		Command<Commands::ATTACH_OBJECT_TO_CAR>(
-			objHandle, vehHandle,
-			offsetX, offsetY, offsetZ,
-			0.0f, 0.0f, 0.0f
-		);
-
-		return lightObj;
-	}
-
-	static void SetupRareHermes(CVehicle* vehicle) {
-		// Init & basic tuning
-		if (!vehicle || vehicle->m_nModelIndex != 474)
-			return;
-
-		CVehicleModelInfo* vehModelInfo = static_cast<CVehicleModelInfo*>(CModelInfo::GetModelInfo(vehicle->m_nModelIndex));
-		if (!vehModelInfo || !vehModelInfo->m_pVehicleStruct)
-			return;
-
-		g_RareHermesSet.insert(vehicle);
-
-		vehicle->m_nPrimaryColor = 1;
-		vehicle->m_nSecondaryColor = 3;
-		vehicle->m_vehicleAudio.m_settings.m_nRadioID = RADIO_RADIO_X;
-
-		vehicle->m_nOverrideLights = 1;
-		if (vehicle->m_nVehicleSubClass == VEHICLE_AUTOMOBILE) {
-			CAutomobile* autoVeh = static_cast<CAutomobile*>(vehicle);
-			autoVeh->m_damageManager.SetLightStatus(LIGHT_FRONT_LEFT, 1);
-			autoVeh->m_damageManager.SetLightStatus(LIGHT_FRONT_RIGHT, 1);
-		}
-
-		const int upgrades[] = { 1078, 1087, 1010 };
-		for (int upgId : upgrades) {
-			CStreaming::RequestModel(upgId, GAME_REQUIRED);
-		}
-		const int lightModelId = 1013;
-		CStreaming::RequestModel(lightModelId, GAME_REQUIRED);
-		CStreaming::LoadAllRequestedModels(false);
-
-		for (int upgId : upgrades) {
-			if (CStreaming::ms_aInfoForModel[upgId].m_nLoadState == LOADSTATE_LOADED) {
-				vehicle->AddVehicleUpgrade(upgId);
-				CStreaming::SetModelIsDeletable(upgId);
-			}
-		}
-
-		// Custom headlights
-		CVector headlightPos = vehModelInfo->m_pVehicleStruct->m_avDummyPos[0];
-		if (headlightPos.y == 0.0f) {
-			headlightPos = CVector(0.82f, 2.45f, -0.12f);
-		}
-
-		float posY = headlightPos.y - 0.10f;
-		float posZ = headlightPos.z;
-
-		std::vector<CObject*> objs;
-		if (auto* o1 = SpawnAndAttachLightPair(vehicle, lightModelId, 0.0f, posY, posZ, 1.0f)) objs.push_back(o1);
-		if (auto* o2 = SpawnAndAttachLightPair(vehicle, lightModelId, -0.26f, posY, posZ, 1.0f)) objs.push_back(o2);
-		if (auto* o3 = SpawnAndAttachLightPair(vehicle, lightModelId, 0.26f, posY, posZ, 1.0f)) objs.push_back(o3);
-
-		g_RareHermesLights[vehicle] = objs;
-		CStreaming::SetModelIsDeletable(lightModelId);
-	}
-
-	static void SetDealerDriver(CVehicle* vehicle) {
-		if (!vehicle)
-			return;
-
-		CPed* driver = vehicle->m_pDriver;
-		if (!driver || driver->IsPlayer() || driver->m_nModelIndex == 87)
-			return;
-
-		int vehHandle = CPools::GetVehicleRef(vehicle);
-		if (vehHandle == -1)
-			return;
-
-		const int pedId = 87;
-		CStreaming::RequestModel(pedId, GAME_REQUIRED);
-		CStreaming::LoadAllRequestedModels(false);
-
-		if (CStreaming::ms_aInfoForModel[pedId].m_nLoadState == LOADSTATE_LOADED) {
-			int oldPedHandle = CPools::GetPedRef(driver);
-			if (oldPedHandle != -1) {
-				Command<Commands::DELETE_CHAR>(oldPedHandle);
-			}
-
-			int newPedHandle = 0;
-			Command<Commands::CREATE_CHAR_INSIDE_CAR>(vehHandle, 5, pedId, &newPedHandle);
-			CStreaming::SetModelIsDeletable(pedId);
-		}
-	}
-
-	static void CleanupRareHermes(CVehicle* vehicle) {
-		if (!vehicle)
-			return;
-
-		auto it = g_RareHermesLights.find(vehicle);
-		if (it != g_RareHermesLights.end()) {
-			for (CObject* obj : it->second) {
-				if (obj && CPools::ms_pObjectPool->IsObjectValid(obj)) {
-					int objHandle = CPools::GetObjectRef(obj);
-					if (objHandle != -1) {
-						Command<Commands::DELETE_OBJECT>(objHandle);
-					}
-				}
-			}
-			g_RareHermesLights.erase(it);
-		}
-		g_RareHermesSet.erase(vehicle);
-	}
-
+	// TODO: sync light coronas with cars (if cars distortion is active)
 	//////////////////////// VEHICLE DISTORTION ////////////////////////
 	static void CalculateSquashScale(float speed, float strength, uintptr_t offset, float& outScaleXY, float& outScaleZ) {
 		static auto s_startTime = std::chrono::high_resolution_clock::now();
@@ -908,91 +807,13 @@ public:
 		SendLocalChat("/taunt - random phrase speaking", 0xFFFFAAAA);
 		SendLocalChat("/distortcars - applies funny squashing effect on vehicle models", 0xFFFFAAAA);
 		SendLocalChat("/distortpeds - applies funny squashing effect on peds models", 0xFFFFAAAA);
-		SendLocalChat("<For SA : COOP v0.3.4>", 0xFFFFAACC);
+		SendLocalChat("<For SA : COOP v0.3.5>", 0xFFFFAACC);
 	}
 
 	WeirdFuncs() {
 		CreateThread(nullptr, 0, InitThread, nullptr, 0, nullptr);
 		Events::gameProcessEvent += ProcessSprayPainting;
 		Events::drawingEvent += RenderPaintProgress;
-
-		Events::reInitGameEvent += []() {
-			g_RareHermesSet.clear();
-			};
-
-		Events::vehicleSetModelEvent += [](CVehicle* vehicle, int modelId) {
-			CleanupRareHermes(vehicle);
-			if (modelId == 474) {
-				if (rand() % 100 == 0) {
-					g_RareHermesSet.insert(vehicle);
-				}
-			}
-			};
-
-		Events::vehicleSetModelEvent += [](CVehicle* vehicle, int modelId) {
-			CleanupRareHermes(vehicle);
-			if (modelId == 474 && CGeneral::GetRandomNumberInRange(0, 2) == 0) {
-				g_RareHermesSet.insert(vehicle);
-			}
-			};
-
-		Events::gameProcessEvent += []() {
-			if (!CPools::ms_pVehiclePool || !CPools::ms_pPedPool)
-				return;
-
-			CVehicle* playerVeh = FindPlayerVehicle(-1, false);
-
-			for (auto it = g_RareHermesSet.begin(); it != g_RareHermesSet.end(); ) {
-				CVehicle* vehicle = *it;
-
-				if (!vehicle || !CPools::ms_pVehiclePool->IsObjectValid(vehicle)) {
-					it = g_RareHermesSet.erase(it);
-					continue;
-				}
-
-				if (!vehicle->m_pRwClump) {
-					++it;
-					continue;
-				}
-
-				// FIX: to use this snippet for rare Hermes check need to disable random for garage loaded cars first
-				//bool hasRareWheels = false;
-				//short* upg = vehicle->m_anUpgrades;
-				//for (int i = 0; i < 15; ++i) {
-				//	if (*(upg + i) == 1078) {
-				//		hasRareWheels = true;
-				//		break;
-				//	}
-				//}
-
-				//bool isSavedRare = (vehicle->m_nCreatedBy != 1 &&
-				//	vehicle->m_nPrimaryColor == 1 &&
-				//	vehicle->m_nSecondaryColor == 3 &&
-				//	hasRareWheels);
-
-				//if ((vehicle->m_nCreatedBy != 1 && !isSavedRare) || vehicle == playerVeh) {
-				if ((vehicle->m_nCreatedBy != 1) || vehicle == playerVeh) {
-					it = g_RareHermesSet.erase(it);
-					continue;
-				}
-
-				if (vehicle->m_pRwClump && !g_RareHermesLights.count(vehicle)) {
-					SetupRareHermes(vehicle);
-				}
-
-				if (vehicle->m_pDriver && CPools::ms_pPedPool->IsObjectValid(vehicle->m_pDriver)) {
-					if (!vehicle->m_pDriver->IsPlayer() && vehicle->m_pDriver->m_nModelIndex != 87) {
-						SetDealerDriver(vehicle);
-					}
-				}
-				++it;
-			}
-			};
-
-		Events::vehicleDtorEvent += [](CVehicle* vehicle) {
-			g_CheckedVehicles.erase(vehicle);
-			CleanupRareHermes(vehicle);
-			};
 
 		Events::vehicleRenderEvent.before += [](CVehicle* vehicle) {
 			if (!g_bEnableVehicles || !vehicle || !vehicle->m_pRwClump)
@@ -1069,13 +890,8 @@ public:
 			}
 			};
 
-		// TODO: sync drivers with their cars (if both distortions are active)
-		// TODO: sync light coronas with cars (if cars distortion is active)
-
 		// TODO: display on original chat created?
 		//SendLocalChat("<WeirdFuncs>", 0xFFFFAACC);
 		//SendLocalChat("Use /whelp to check the list of commands", 0xFFFFAACC);
-
-		// TODO: add 1254 skull head accessory?
 	}
 } WeirdFuncsPlugin;

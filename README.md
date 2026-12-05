@@ -1,6 +1,6 @@
 # WeirdFuncs
 
-A simple script written for personal use, may come in handy for somebody as well. Requires the GTA SA:COOP mod.
+A simple script written for personal use. Requires the GTA SA:COOP mod, as its chat is used as built-in commands input.
 
 ## Commands
 
@@ -17,12 +17,8 @@ A simple script written for personal use, may come in handy for somebody as well
 * `/distortcars` — Applies funny squashing effect on vehicle models.
 * `/distortpeds` — Applies funny squashing effect on player and ped models.
 
-## Features
-Added unnecessary tuned Hermes spawn chance because I like Hermes. :›
-
-If you found one note that its unique headlights will disappear after world loaded. :‹
-
 ## Installation
+
 Drop WeirdFuncsSA.asi in the root game directory.
 
 Also make sure you fetched compatible with original mod version.
