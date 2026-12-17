@@ -1,3 +1,6 @@
+# TODO file
+.TODO
+
 # Prerequisites
 *.d
 
@@ -43,7 +46,7 @@
 build/
 Build/
 build-*/
-output/
+**/output/
 
 # CMake generated files
 CMakeFiles/
@@ -53,11 +56,11 @@ Makefile
 install_manifest.txt
 compile_commands.json
 
-# Visual Studio & project_files cache
-project_files/.vs/
-project_files/x64/
-project_files/Debug/
-project_files/Release/
+# Visual Studio & project files cache
+.vs/
+x64/
+Debug/
+Release/
 *.user
 *.suo
 

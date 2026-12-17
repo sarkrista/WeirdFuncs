@@ -1,0 +1,27 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="Current" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <ClCompile Include="source\Main.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <Filter Include="third_party">
+      <UniqueIdentifier>{38ae07d8-5f0d-497e-92c1-8bdc5f5167e0}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="third_party\minhooks">
+      <UniqueIdentifier>{74be189a-0f98-4dc2-9bde-cf614bf3ed31}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="third_party\minhooks\src">
+      <UniqueIdentifier>{6f571f90-2813-4138-862a-ec08c95ecfc7}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="third_party\minhooks\include">
+      <UniqueIdentifier>{807a74a6-d8f9-4479-b526-ba865892f724}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="third_party\minhooks\src\hde">
+      <UniqueIdentifier>{7966aaff-148c-44ac-a6ae-082ad1bd13a6}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="source\Soundpad.h" />
+    <ClInclude Include="third_party\miniaudio\miniaudio.h" />
+  </ItemGroup>
+</Project>
