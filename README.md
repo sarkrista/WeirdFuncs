@@ -2,7 +2,7 @@
 
 A simple script written for personal use. Requires the GTA SA:COOP mod, as its chat is used as built-in commands input.
 
-## Commands
+## Client Commands
 
 * `/whelp` — Prints commands list in chat.
 * `/droparmor` — Drops armor. You can drop 100% full armor only, otherwise it requires logic I'm lazy to work through.
@@ -16,10 +16,24 @@ A simple script written for personal use. Requires the GTA SA:COOP mod, as its c
 * `/taunt` — Makes CJ say some weird phrase.
 * `/distortcars` — Applies funny squashing effect on vehicle models.
 * `/distortpeds` — Applies funny squashing effect on player and ped models.
+* `/play <path>` — Plays audio from file directly to voice chat (mic input is muted).
+* `/stop` — stops the playback.
+
+## Server Commands
+
+* `/setplayermsgformat <id> <format|reset>` — sets message format for target.
+* `/useformatting <on|off>` — global formatting toggle; chat formatting is visual only.
+* `/nick <newNick|reset>` — changes nick appearance.
+* `/nickcolor <RRGGBB|reset>` — changes nick color.
+* `/msgcolor <RRGGBB|reset>` — changes message color.
+* `/prefix <prefix|reset>` — sets the value before your nick.
+* `/format <format|reset>` — sets custom message format.
+* `/rawmsg <msg>` — sends raw message in chat (no sender).
+* `/testmsg <msg>` — sends the message visible for sender only.
 
 ## Installation
 
-Drop WeirdFuncsSA.asi in the root game directory.
+Drop WeirdFuncsSA.asi in the root game directory for client and WeirdFuncsServerSA.asi for server.
 
 Also make sure you fetched compatible with original mod version.
 
