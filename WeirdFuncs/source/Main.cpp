@@ -41,12 +41,12 @@ public:
 	using HandleChatSubmit_t = void(__cdecl*)(const LibcxxString& text);
 	using ChatAdd_t = void(__thiscall*)(void* chatThis, const LibcxxString& text, std::uint32_t argb);
 
-	static constexpr std::uintptr_t kPlayersInstanceRva = 0x0001ABD0;
-	static constexpr std::uintptr_t kPlayersGetRva = 0x0001B1F0;
-	static constexpr std::uintptr_t kGotoPlayerRva = 0x0002AE30;
-	static constexpr std::uintptr_t kBringPlayerRva = 0x0002B160;
-	static constexpr std::uintptr_t kChatAddRva = 0x00145820;
-	static constexpr std::uintptr_t kChatSubmitRva = 0x00004790;
+	static constexpr std::uintptr_t kPlayersInstanceRva = 0x0001CAC0;
+	static constexpr std::uintptr_t kPlayersGetRva = 0x0001D0F0;
+	static constexpr std::uintptr_t kGotoPlayerRva = 0x0002DF80;
+	static constexpr std::uintptr_t kBringPlayerRva = 0x0002E410;
+	static constexpr std::uintptr_t kChatAddRva = 0x00163260;
+	static constexpr std::uintptr_t kChatSubmitRva = 0x00004D70;
 
 	static inline PlayersInstance_t playersInstance = nullptr;
 	static inline PlayersGet_t playersGet = nullptr;
@@ -640,8 +640,15 @@ public:
 		//SendLocalChat("/wbring <id> - brings a player to you", kWeirdColor);
 		SendLocalChat("/distortcars - applies funny squashing effect on vehicle models", kWeirdColor);
 		SendLocalChat("/distortpeds - applies funny squashing effect on peds models", kWeirdColor);
-		SendLocalChat("/play <path to file> - plays audio directly in voice chat", kWeirdColor);
-		SendLocalChat("/stop - stops audio playback", kWeirdColor);
+		SendLocalChat("/play <path or name> - plays audio in voice chat", kWeirdColor);
+		SendLocalChat("/stop - stops audio playback and clears queue", kWeirdColor);
+		SendLocalChat("/pause - pauses or resumes playback", kWeirdColor);
+		SendLocalChat("/volume <0-200> - sets playback volume (%)", kWeirdColor);
+		SendLocalChat("/seek <+sec | -sec | mm:ss> - seeks current track", kWeirdColor);
+		SendLocalChat("/queue <path or name> - adds track to playback queue", kWeirdColor);
+		SendLocalChat("/next - skips to next track", kWeirdColor);
+		SendLocalChat("/prev - skips to previous track", kWeirdColor);
+		SendLocalChat("/adddir <path> - saves folder for quick track search", kWeirdColor);
 		SendLocalChat(("<For SA : COOP " + std::string(kScriptVersion) + ">").c_str(), 0xFFFFAACC);
 	}
 
@@ -655,22 +662,36 @@ public:
 
 		// TODO: add animations for drop type commands?
 		if (cmdText && cmdText[0] != '\0') {
+			if (Soundpad::HasPendingChoices()) {
+				if (std::isdigit(static_cast<unsigned char>(cmdText[0]))) {
+					try {
+						std::size_t pos = 0;
+						std::size_t choice = std::stoul(cmdText, &pos);
+						if (cmdText[pos] == '\0') {
+							std::string err;
+							if (!Soundpad::SelectChoice(choice, err)) {
+								SendLocalChat(err.c_str(), kWeirdColor);
+							}
+							return;
+						}
+					}
+					catch (...) {}
+				}
+
+				Soundpad::pendingChoices.clear();
+			}
+
 			if (std::strncmp(cmdText, "/play ", 6) == 0) {
 				std::string source = cmdText + 6;
 				if (source.size() >= 2 && source.front() == '"' && source.back() == '"') {
 					source = source.substr(1, source.size() - 2);
 				}
-
 				if (source.empty()) {
-					SendLocalChat("Usage: /play <path_to_audio>", kWeirdColor);
+					SendLocalChat("Usage: /play <path_or_name>", kWeirdColor);
 					return;
 				}
-
 				std::string err;
-				if (Soundpad::Play(source.c_str(), err)) {
-					SendLocalChat(("Playing: " + source).c_str(), kWeirdColor);
-				}
-				else {
+				if (!Soundpad::Play(source, err)) {
 					SendLocalChat(err.c_str(), kWeirdColor);
 				}
 				return;
@@ -679,6 +700,78 @@ public:
 			if (std::strcmp(cmdText, "/stop") == 0) {
 				Soundpad::Stop();
 				SendLocalChat("Playback stopped.", kWeirdColor);
+				return;
+			}
+
+			if (std::strcmp(cmdText, "/pause") == 0) {
+				if (Soundpad::TogglePause()) {
+					SendLocalChat(Soundpad::isPaused ? "Playback paused." : "Playback resumed.", kWeirdColor);
+				}
+				else {
+					SendLocalChat("Nothing is playing.", kWeirdColor);
+				}
+				return;
+			}
+
+			if (std::strncmp(cmdText, "/volume ", 8) == 0) {
+				try {
+					int vol = std::stoi(cmdText + 8);
+					Soundpad::SetVolume(vol);
+					SendLocalChat(("Volume set to " + std::to_string(std::clamp(vol, 0, 200)) + "%").c_str(), kWeirdColor);
+				}
+				catch (...) {
+					SendLocalChat("Usage: /volume <0-200>", kWeirdColor);
+				}
+				return;
+			}
+
+			if (std::strncmp(cmdText, "/seek ", 6) == 0) {
+				std::string err;
+				if (Soundpad::Seek(cmdText + 6, err)) {
+					SendLocalChat("Seeked.", kWeirdColor);
+				}
+				else {
+					SendLocalChat(err.c_str(), kWeirdColor);
+				}
+				return;
+			}
+
+			if (std::strncmp(cmdText, "/queue ", 7) == 0) {
+				std::string source = cmdText + 7;
+				if (source.size() >= 2 && source.front() == '"' && source.back() == '"') {
+					source = source.substr(1, source.size() - 2);
+				}
+				std::string err;
+				if (!Soundpad::Enqueue(source, err)) {
+					SendLocalChat(err.c_str(), kWeirdColor);
+				}
+				return;
+			}
+
+			if (std::strcmp(cmdText, "/next") == 0) {
+				std::string err;
+				if (!Soundpad::Next(err)) {
+					SendLocalChat(err.c_str(), kWeirdColor);
+				}
+				return;
+			}
+
+			if (std::strcmp(cmdText, "/prev") == 0) {
+				std::string err;
+				if (!Soundpad::Prev(err)) {
+					SendLocalChat(err.c_str(), kWeirdColor);
+				}
+				return;
+			}
+
+			if (std::strncmp(cmdText, "/adddir ", 8) == 0) {
+				std::string dir = cmdText + 8;
+				if (dir.size() >= 2 && dir.front() == '"' && dir.back() == '"') {
+					dir = dir.substr(1, dir.size() - 2);
+				}
+				std::string msg;
+				Soundpad::AddDirectory(dir, msg);
+				SendLocalChat(msg.c_str(), kWeirdColor);
 				return;
 			}
 
@@ -793,6 +886,16 @@ public:
 		originalHandleChatSubmit(text);
 	}
 
+	BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserved) {
+		if (ul_reason_for_call == DLL_PROCESS_ATTACH) {
+			DisableThreadLibraryCalls(hModule);
+		}
+		else if (ul_reason_for_call == DLL_PROCESS_DETACH) {
+			Soundpad::Shutdown(true);
+		}
+		return TRUE;
+	}
+
 	static DWORD WINAPI InitThread(LPVOID) {
 		FILE* log = nullptr;
 		fopen_s(&log, "weird_log.txt", "w");
@@ -870,6 +973,10 @@ public:
 		if (thread) {
 			CloseHandle(thread);
 		}
+
+		Soundpad::Init([](const std::string& msg) {
+			SendLocalChat(msg.c_str(), kWeirdColor);
+			});
 
 		Events::gameProcessEvent += []() {
 			ProcessSprayPainting();

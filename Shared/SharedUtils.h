@@ -4,7 +4,7 @@
 #include <cstdint>
 
 namespace Shared {
-	inline constexpr const char* kScriptVersion = "v0.3.5";
+	inline constexpr const char* kScriptVersion = "v0.3.6";
 	inline constexpr std::uint32_t kWeirdColor = 0xFFFFCCCC;
 
 	struct LibcxxString {

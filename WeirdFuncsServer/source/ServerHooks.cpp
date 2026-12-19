@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <fstream>
@@ -26,22 +27,12 @@ namespace coop::log {
 
 namespace WeirdFuncsServer {
 	namespace {
-		constexpr std::uintptr_t kLogWriteRva = 0x00023240;
-		constexpr std::uintptr_t kHandleChatRva = 0x0000c220;
-		constexpr std::uintptr_t kSendChatRva = 0x0000ac30;
+		constexpr std::uintptr_t kLogWriteRva = 0x00031390;
+		constexpr std::uintptr_t kHandleChatRva = 0x0000cd40;
+		constexpr std::uintptr_t kSendChatRva = 0x0000b420;
 
 		constexpr const char* kStylesConfigFile = "WeirdFuncsStyles.cfg";
 		constexpr const char* kDefaultMsgFormat = "{prefix}{nickcolor}{nick} ({id}): {msgcolor}{msg}";
-		constexpr const char* kHelpMsg =
-			"/setplayermsgformat <id> <format|reset> (experimental)\n"
-			"/useformatting <on|off> - global formatting toggle; chat formatting is visual only\n"
-			"/nick <newNick|reset> - changes nick appearance\n"
-			"/nickcolor <RRGGBB|reset> - changes nick color\n"
-			"/msgcolor <RRGGBB|reset> - changes message color\n"
-			"/prefix <prefix|reset> - sets the value before your nick\n"
-			"/format <format|reset> - sets custom message format; use /formathelp to check the list of tags available\n"
-			"/rawmsg <msg> - sends raw message in chat (no sender)\n"
-			"/testmsg <msg> - sends the message visible for sender only";
 
 		struct PlayerChatStyle {
 			std::string customNick;
@@ -52,8 +43,8 @@ namespace WeirdFuncsServer {
 		};
 
 		using LogWrite_t = void(__cdecl*)(coop::log::Level lvl, const char* fmt, ...);
-		using SendChat_t = void(__thiscall*)(void* thisPtr, void* to, uint8_t fromId, uint32_t rgba, void* text, void* en);
-		using HandleChat_t = void(__thiscall*)(void* thisPtr, void* player, const LibcxxString& rawText);
+		using SendChat_t = void(__thiscall*)(void* thisPtr, ServerPlayer* to, uint8_t fromId, uint32_t rgba, const LibcxxString* text, const LibcxxString* en);
+		using HandleChat_t = void(__thiscall*)(void* thisPtr, ServerPlayer* player, const LibcxxString& rawText);
 
 		LogWrite_t logWrite = nullptr;
 		SendChat_t originalSendChat = nullptr;
@@ -144,7 +135,6 @@ namespace WeirdFuncsServer {
 		}
 
 		void BindPlayerProfile(ServerPlayer* player) {
-			// TODO: reject to bind if nick is empty
 			if (!player) {
 				return;
 			}
@@ -267,6 +257,18 @@ namespace WeirdFuncsServer {
 			originalSendChat(serverPtr, target, systemFromId, rgba, &strText, &strEn);
 		}
 
+		void ShowWFSHelp(ServerPlayer* target) {
+			SendSystemChat("/setplayermsgformat <id> <format | reset> — sets message format for target.", target);
+			SendSystemChat("/useformatting <on | off> — global formatting toggle; chat formatting is visual only.", target);
+			SendSystemChat("/nick <newNick | reset> — changes nick appearance.", target);
+			SendSystemChat("/nickcolor <RRGGBB | reset> — changes nick color.", target);
+			SendSystemChat("/msgcolor <RRGGBB | reset> — changes message color.", target);
+			SendSystemChat("/prefix <prefix | reset> — sets the value before your nick.", target);
+			SendSystemChat("/format <format | reset> — sets custom message format.", target);
+			SendSystemChat("/rawmsg <msg> — sends raw message in chat(no sender).", target);
+			SendSystemChat("/testmsg <msg> — sends the message visible for sender only.", target);
+		}
+
 		void OnUseFormatting(const CommandContext& context) {
 			std::string arg = context.arguments;
 			std::transform(arg.begin(), arg.end(), arg.begin(), [](unsigned char c) {
@@ -387,7 +389,6 @@ namespace WeirdFuncsServer {
 				return;
 			}
 
-			// TODO: make default test message settable for each player
 			const char* sample = context.arguments.empty() ? "Test formatted message" : context.arguments.c_str();
 			std::string preview = FormatChatMessage(context.player, sample);
 			SendSystemChat(preview.c_str(), context.player);
@@ -453,7 +454,7 @@ namespace WeirdFuncsServer {
 			SendSystemChat(reply.c_str());
 		}
 
-		void __fastcall HookedSendChat(void* thisPtr, void* /*edx*/, void* to, uint8_t fromId, uint32_t rgba, void* text, void* en) {
+		void __fastcall HookedSendChat(void* thisPtr, void* /*edx*/, ServerPlayer* to, uint8_t fromId, uint32_t rgba, const LibcxxString* text, const LibcxxString* en) {
 			serverPtr = thisPtr;
 
 			if (fromId > 3) {
@@ -491,8 +492,7 @@ namespace WeirdFuncsServer {
 						originalHandleChat(thisPtr, player, rawText);
 					}
 
-					// FIX: formatting
-					// tttrtrtSendSystemChat(kHelpMsg, player);
+					ShowWFSHelp(player);
 					return;
 				}
 
