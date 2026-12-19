@@ -4,20 +4,28 @@ A simple script written for personal use. Requires the GTA SA:COOP mod, as its c
 
 ## Client Commands
 
-* `/whelp` — Prints commands list in chat.
-* `/droparmor` — Drops armor. You can drop 100% full armor only, otherwise it requires logic I'm lazy to work through.
-* `/dropmoney <amount>` — Drops the specified amount of money.
-* `/dropgun <ammo>` — Drops your current weapon. The `ammo` parameter is optional; if omitted, all ammo will be dropped.
-* `/skin <id>` — Changes your character's skin to the specified ID. Doesn't change voice so it's still possible to use `/sing` and `/taunt` commands with it. Better not to change clothes, tattoos, haircut while this is active...
-* `/paint <color1> <color2>` — Paints a vehicle using a spray can. 
+* `/whelp` — prints commands list in chat.
+* `/droparmor` — drops armor. You can drop 100% full armor only, otherwise it requires logic I'm lazy to work through.
+* `/dropmoney <amount>` — drops the specified amount of money.
+* `/dropgun <ammo>` — drops your current weapon. The `ammo` parameter is optional; if omitted, all ammo will be dropped.
+* `/skin <id>` — changes your character's skin to the specified ID. Doesn't change voice so it's still possible to use `/sing` and `/taunt` commands with it. Better not to change clothes, tattoos, haircut while this is active...
+* `/paint <color1> <color2>` — paints a vehicle using a spray can. 
   * You can skip a color slot by using `-` (e.g., `/paint - 1`) or just enter the first color.
   * The vehicle must belong to you (get into the car at least once to claim ownership).
-* `/sing` — Makes CJ hum a song.
-* `/taunt` — Makes CJ say some weird phrase.
-* `/distortcars` — Applies funny squashing effect on vehicle models.
-* `/distortpeds` — Applies funny squashing effect on player and ped models.
-* `/play <path>` — Plays audio from file directly to voice chat (mic input is muted).
-* `/stop` — stops the playback.
+* `/sing` — makes CJ hum a song.
+* `/taunt` — makes CJ say some weird phrase.
+* `/distortcars` — applies funny squashing effect on vehicle models.
+* `/distortpeds` — applies funny squashing effect on player and ped models.
+* `/play <path or name | link>` — plays audio from file directly to voice chat (mic input is muted).
+* `/stop` — stops audio playback and clears the queue.
+* `/pause` — pauses or resumes playback.
+* `/volume <0-200>` — sets playback volume (%).
+* `/seek <+sec | -sec | mm:ss>` — seeks current track.
+* `/queue <path or name | link>` — adds track to playback queue.
+* `/next` — skips to next track.
+* `/prev` — skips to previous track.
+* `/adddir <path>` — saves folder for quick track search.
+
 
 ## Server Commands
 
