@@ -4,6 +4,7 @@ A simple script written for personal use. Requires the GTA SA:COOP mod, as its c
 
 ## Client Commands
 
+General commands list:
 * `/whelp` — prints commands list in chat.
 * `/droparmor` — drops armor. You can drop 100% full armor only, otherwise it requires logic I'm lazy to work through.
 * `/dropmoney <amount>` — drops the specified amount of money.
@@ -16,6 +17,8 @@ A simple script written for personal use. Requires the GTA SA:COOP mod, as its c
 * `/taunt` — makes CJ say some weird phrase.
 * `/distortcars` — applies funny squashing effect on vehicle models.
 * `/distortpeds` — applies funny squashing effect on player and ped models.
+
+Soundpad commands list:
 * `/play <path or name | link>` — plays audio from file directly to voice chat (mic input is muted).
 * `/stop` — stops audio playback and clears the queue.
 * `/pause` — pauses or resumes playback.
@@ -26,6 +29,7 @@ A simple script written for personal use. Requires the GTA SA:COOP mod, as its c
 * `/prev` — skips to previous track.
 * `/adddir <path>` — saves folder for quick track search.
 
+To use links as playback sources with soundpad you have to put `yt-dlp.exe` and `ffmpeg.exe` into `./soundpad/` folder. 
 
 ## Server Commands
 
